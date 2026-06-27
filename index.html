@@ -1,0 +1,1008 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Deriv Digits Bot — Over/Under</title>
+<style>
+  :root {
+    --bg:        #0b0f1a;
+    --surface:   #111827;
+    --card:      #1a2236;
+    --border:    #253047;
+    --accent:    #00c9a7;
+    --accent2:   #3b82f6;
+    --deriv-red: #ff444f;
+    --danger:    #ef4444;
+    --warn:      #f59e0b;
+    --win:       #10b981;
+    --loss:      #ef4444;
+    --text:      #e2e8f0;
+    --muted:     #64748b;
+    --radius:    10px;
+    --font-mono: 'Courier New', monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    font-size: 14px;
+    min-height: 100vh;
+    padding: 16px;
+  }
+
+  .app {
+    max-width: 960px;
+    margin: 0 auto;
+    display: grid;
+    gap: 14px;
+  }
+
+  /* ── Header ─────────────────────────────────────────────── */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 20px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -.3px;
+  }
+  .logo-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 8px var(--accent);
+  }
+
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  /* ── Status pill ────────────────────────────────────────── */
+  .status-pill {
+    display: flex; align-items: center; gap: 6px;
+    padding: 5px 12px; border-radius: 999px;
+    font-size: 12px; font-weight: 600;
+    background: var(--surface); border: 1px solid var(--border);
+    transition: all .3s;
+  }
+  .status-pill .dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--muted); transition: background .3s;
+  }
+  .status-pill.connected .dot { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+  .status-pill.running   .dot { background: var(--win);    box-shadow: 0 0 6px var(--win); animation: pulse 1s infinite; }
+  .status-pill.error     .dot { background: var(--danger); box-shadow: 0 0 6px var(--danger); }
+
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+  /* ── Auth area ──────────────────────────────────────────── */
+  .user-info {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 12px; color: var(--muted);
+  }
+  .user-info strong { color: var(--text); }
+  .user-avatar {
+    width: 28px; height: 28px; border-radius: 50%;
+    background: var(--accent); color: #0b0f1a;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 800; font-size: 12px;
+  }
+
+  /* ── Login screen overlay ───────────────────────────────── */
+  #loginOverlay {
+    position: fixed; inset: 0;
+    background: #0b0f1ae8;
+    display: flex; align-items: center; justify-content: center;
+    z-index: 100;
+    backdrop-filter: blur(4px);
+  }
+  .login-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 36px 32px;
+    max-width: 380px;
+    width: 100%;
+    text-align: center;
+  }
+  .login-card .brand {
+    font-size: 26px; font-weight: 800;
+    margin-bottom: 6px;
+  }
+  .login-card .brand span { color: var(--accent); }
+  .login-card .sub {
+    color: var(--muted); font-size: 13px;
+    margin-bottom: 28px; line-height: 1.6;
+  }
+
+  /* Big Deriv login button */
+  .btn-deriv-login {
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    width: 100%;
+    padding: 14px 20px;
+    background: var(--deriv-red);
+    color: #fff;
+    border: none; border-radius: 10px;
+    font-size: 15px; font-weight: 700;
+    cursor: pointer;
+    transition: filter .2s;
+    margin-bottom: 14px;
+  }
+  .btn-deriv-login:hover { filter: brightness(1.1); }
+  .btn-deriv-login svg { flex-shrink: 0; }
+
+  .login-divider {
+    display: flex; align-items: center; gap: 10px;
+    color: var(--muted); font-size: 12px;
+    margin-bottom: 14px;
+  }
+  .login-divider::before, .login-divider::after {
+    content: ''; flex: 1; height: 1px; background: var(--border);
+  }
+
+  /* Manual token input */
+  .token-row {
+    display: flex; gap: 8px;
+  }
+  .token-row input {
+    flex: 1;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 8px; color: var(--text);
+    padding: 10px 12px; font-size: 13px; outline: none;
+  }
+  .token-row input:focus { border-color: var(--accent); }
+  .token-row input::placeholder { color: var(--muted); }
+  .btn-token-login {
+    padding: 10px 16px;
+    background: var(--surface); border: 1px solid var(--accent);
+    border-radius: 8px; color: var(--accent);
+    font-size: 13px; font-weight: 700;
+    cursor: pointer; white-space: nowrap;
+    transition: background .2s;
+  }
+  .btn-token-login:hover { background: #00c9a715; }
+
+  .login-note {
+    margin-top: 18px; font-size: 11px; color: var(--muted); line-height: 1.7;
+  }
+  .login-note a { color: var(--accent); text-decoration: none; }
+
+  /* App ID field in login */
+  .appid-row {
+    display: flex; align-items: center; gap: 8px;
+    margin-bottom: 14px;
+    font-size: 12px; color: var(--muted);
+  }
+  .appid-row input {
+    width: 90px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 7px; color: var(--text);
+    padding: 6px 10px; font-size: 12px; outline: none;
+    text-align: center;
+  }
+  .appid-row input:focus { border-color: var(--accent); }
+
+  /* Logout button */
+  .btn-logout {
+    padding: 5px 11px;
+    background: transparent; border: 1px solid var(--border);
+    border-radius: 7px; color: var(--muted);
+    font-size: 11px; font-weight: 600;
+    cursor: pointer; transition: all .2s;
+  }
+  .btn-logout:hover { border-color: var(--danger); color: var(--danger); }
+
+  /* ── Two-column grid ────────────────────────────────────── */
+  .cols { display: grid; grid-template-columns: 300px 1fr; gap: 14px; }
+  @media(max-width:720px){ .cols { grid-template-columns: 1fr; } }
+
+  /* ── Cards ──────────────────────────────────────────────── */
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 18px;
+  }
+  .card-title {
+    font-size: 11px; font-weight: 700; letter-spacing: .8px;
+    text-transform: uppercase; color: var(--muted); margin-bottom: 14px;
+  }
+
+  /* ── Form ───────────────────────────────────────────────── */
+  .field { margin-bottom: 12px; }
+  .field label {
+    display: block; font-size: 12px; color: var(--muted);
+    margin-bottom: 5px; font-weight: 600;
+  }
+  .field input, .field select {
+    width: 100%; background: var(--surface);
+    border: 1px solid var(--border); border-radius: 7px;
+    color: var(--text); padding: 9px 12px; font-size: 14px;
+    outline: none; transition: border .2s;
+  }
+  .field input:focus, .field select:focus { border-color: var(--accent); }
+  .field input[type=number]::-webkit-inner-spin-button { opacity: .4; }
+
+  .toggle-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+  .toggle-btn {
+    padding: 9px; border-radius: 7px; border: 1px solid var(--border);
+    background: var(--surface); color: var(--muted);
+    font-size: 13px; font-weight: 700; cursor: pointer;
+    text-align: center; transition: all .2s;
+  }
+  .toggle-btn.active-over  { border-color: var(--accent2); color: var(--accent2); background: #3b82f615; }
+  .toggle-btn.active-under { border-color: var(--warn);    color: var(--warn);    background: #f59e0b15; }
+
+  .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
+  .btn { padding: 11px; border-radius: 8px; border: none; font-size: 14px; font-weight: 700; cursor: pointer; transition: all .2s; }
+  .btn-start { background: var(--accent); color: #0b0f1a; }
+  .btn-start:hover { filter: brightness(1.1); }
+  .btn-start:disabled { opacity: .4; cursor: not-allowed; }
+  .btn-stop { background: var(--danger); color: #fff; }
+  .btn-stop:hover { filter: brightness(1.1); }
+  .btn-stop:disabled { opacity: .4; cursor: not-allowed; }
+
+  /* ── Stats ──────────────────────────────────────────────── */
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
+  @media(max-width:540px){ .stats { grid-template-columns: repeat(2, 1fr); } }
+  .stat-box { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; }
+  .stat-label { font-size: 10px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+  .stat-val { font-size: 20px; font-weight: 800; font-family: var(--font-mono); }
+  .stat-val.pos   { color: var(--win); }
+  .stat-val.neg   { color: var(--loss); }
+  .stat-val.cyan  { color: var(--accent); }
+  .stat-val.blue  { color: var(--accent2); }
+
+  /* ── Soros ──────────────────────────────────────────────── */
+  .soros-bar {
+    display: flex; align-items: center; gap: 10px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 8px; padding: 10px 14px; margin-bottom: 14px;
+  }
+  .soros-label { font-size: 12px; color: var(--muted); font-weight: 600; flex: 1; }
+  .soros-steps { display: flex; gap: 6px; }
+  .soros-step {
+    width: 28px; height: 28px; border-radius: 6px;
+    border: 2px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 800; color: var(--muted); transition: all .3s;
+  }
+  .soros-step.done   { border-color: var(--win);    color: var(--win);    background: #10b98115; }
+  .soros-step.active { border-color: var(--accent);  color: var(--accent); background: #00c9a720; box-shadow: 0 0 8px #00c9a740; }
+
+  /* ── Last trade ─────────────────────────────────────────── */
+  .last-trade {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 8px; padding: 10px 14px; margin-bottom: 14px;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  }
+  .last-trade .lbl { color: var(--muted); font-weight: 600; font-size: 11px; }
+  .trade-badge { padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 800; }
+  .trade-badge.win  { background: #10b98120; color: var(--win);  border: 1px solid var(--win); }
+  .trade-badge.loss { background: #ef444420; color: var(--loss); border: 1px solid var(--loss); }
+  .trade-badge.none { background: var(--card); color: var(--muted); border: 1px solid var(--border); }
+
+  /* ── Log ────────────────────────────────────────────────── */
+  #log {
+    background: #070b14; border: 1px solid var(--border);
+    border-radius: 8px; padding: 12px;
+    height: 220px; overflow-y: auto;
+    font-family: var(--font-mono); font-size: 12px; line-height: 1.8;
+  }
+  #log .entry { display: flex; gap: 8px; }
+  #log .ts    { color: var(--muted); flex-shrink: 0; }
+  #log .msg-info  { color: #94a3b8; }
+  #log .msg-win   { color: var(--win); }
+  #log .msg-loss  { color: var(--loss); }
+  #log .msg-warn  { color: var(--warn); }
+  #log .msg-error { color: var(--danger); }
+  #log .msg-sys   { color: var(--accent); }
+
+  .section-divider { font-size: 10px; font-weight: 700; letter-spacing: .8px; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; margin-top: 2px; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ── Login Overlay ──────────────────────────────────────── -->
+  <div id="loginOverlay">
+    <div class="login-card">
+      <div class="brand">Deriv <span>Digits</span> Bot</div>
+      <div class="sub">Conecte sua conta Deriv para começar a operar índices sintéticos.</div>
+
+      <!-- App ID -->
+      <div class="appid-row">
+        <label for="loginAppId">App ID:</label>
+        <input type="number" id="loginAppId" value="36544" />
+        <span style="color:var(--muted);font-size:11px;">
+          (<a href="https://developers.deriv.com/docs/app-registration" target="_blank" style="color:var(--accent)">criar o meu</a>)
+        </span>
+      </div>
+
+      <!-- OAuth button -->
+      <button class="btn-deriv-login" id="btnOAuth" onclick="loginWithDeriv()">
+        <svg width="20" height="20" viewBox="0 0 40 40" fill="none">
+          <circle cx="20" cy="20" r="20" fill="#FF444F"/>
+          <path d="M13 20c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7-7-3.13-7-7z" fill="#fff"/>
+          <path d="M20 16v8M16 20h8" stroke="#FF444F" stroke-width="2.5" stroke-linecap="round"/>
+        </svg>
+        Entrar com Deriv
+      </button>
+
+      <div class="login-divider">ou cole o token manualmente</div>
+
+      <!-- Manual token -->
+      <div class="token-row">
+        <input type="password" id="manualToken" placeholder="a1-XXXXXXXXXXXXXXXX" />
+        <button class="btn-token-login" onclick="loginWithToken()">Entrar</button>
+      </div>
+
+      <div class="login-note">
+        O login OAuth redireciona para o site oficial da Deriv.<br>
+        Seu token <strong>nunca</strong> é armazenado em servidores externos.<br>
+        <a href="https://app.deriv.com/account/api-token" target="_blank">Gerar token manualmente →</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Header ─────────────────────────────────────────────── -->
+  <header>
+    <div class="logo">
+      <div class="logo-dot"></div>
+      Deriv Digits Bot
+    </div>
+    <div class="header-right">
+      <div class="user-info" id="userInfo" style="display:none">
+        <div class="user-avatar" id="userAvatar">?</div>
+        <div>
+          <div><strong id="userName">—</strong></div>
+          <div id="userAccount" style="font-size:10px">—</div>
+        </div>
+        <button class="btn-logout" onclick="logout()">Sair</button>
+      </div>
+      <div class="status-pill" id="statusPill">
+        <div class="dot"></div>
+        <span id="statusText">Desconectado</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ── Main layout ─────────────────────────────────────────── -->
+  <div class="cols">
+
+    <!-- Config -->
+    <div class="card">
+      <div class="card-title">Configurações</div>
+
+      <div class="field">
+        <label>Índice Sintético</label>
+        <select id="cfgSymbol">
+          <option value="R_10">Volatility 10 Index</option>
+          <option value="R_25">Volatility 25 Index</option>
+          <option value="R_50" selected>Volatility 50 Index</option>
+          <option value="R_75">Volatility 75 Index</option>
+          <option value="R_100">Volatility 100 Index</option>
+          <option value="1HZ10V">Volatility 10 (1s) Index</option>
+          <option value="1HZ25V">Volatility 25 (1s) Index</option>
+          <option value="1HZ50V">Volatility 50 (1s) Index</option>
+          <option value="1HZ75V">Volatility 75 (1s) Index</option>
+          <option value="1HZ100V">Volatility 100 (1s) Index</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>Valor Inicial ($)</label>
+        <input type="number" id="cfgStake" value="1" min="0.35" step="0.01" />
+      </div>
+
+      <div class="field">
+        <label>Último Dígito (0–9)</label>
+        <input type="number" id="cfgDigit" value="5" min="0" max="9" step="1" />
+      </div>
+
+      <div class="section-divider">Tipo de Operação</div>
+      <div class="toggle-row">
+        <div class="toggle-btn active-over"  id="btnOver"  onclick="selectType('DIGITOVER')">⬆ Over</div>
+        <div class="toggle-btn"              id="btnUnder" onclick="selectType('DIGITUNDER')">⬇ Under</div>
+      </div>
+
+      <div class="field">
+        <label>Stop Win ($)</label>
+        <input type="number" id="cfgStopWin" value="10" min="0.01" step="0.01" />
+      </div>
+
+      <div class="field">
+        <label>Stop Loss ($)</label>
+        <input type="number" id="cfgStopLoss" value="5" min="0.01" step="0.01" />
+      </div>
+
+      <div class="field">
+        <label>Máx. Operações (0 = ilimitado)</label>
+        <input type="number" id="cfgMaxOps" value="0" min="0" step="1" />
+      </div>
+
+      <div class="btn-row">
+        <button class="btn btn-start" id="btnStart" onclick="startBot()">▶ Iniciar</button>
+        <button class="btn btn-stop"  id="btnStop"  onclick="stopBot()" disabled>■ Parar</button>
+      </div>
+    </div>
+
+    <!-- Dashboard -->
+    <div>
+      <div class="stats">
+        <div class="stat-box">
+          <div class="stat-label">Saldo</div>
+          <div class="stat-val cyan" id="dispBalance">—</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Lucro / Prejuízo</div>
+          <div class="stat-val" id="dispProfit">$0.00</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Taxa de Acerto</div>
+          <div class="stat-val blue" id="dispRate">—</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Wins</div>
+          <div class="stat-val pos" id="dispWins">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Losses</div>
+          <div class="stat-val neg" id="dispLosses">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Operações</div>
+          <div class="stat-val" id="dispOps">0</div>
+        </div>
+      </div>
+
+      <div class="soros-bar">
+        <div class="soros-label">Nível Soros</div>
+        <div class="soros-steps">
+          <div class="soros-step" id="sorosStep0">0</div>
+          <div class="soros-step" id="sorosStep1">1</div>
+          <div class="soros-step" id="sorosStep2">✓</div>
+        </div>
+        <div style="font-size:12px;color:var(--muted)">Entrada atual: <b id="dispCurStake" style="color:var(--text)">—</b></div>
+      </div>
+
+      <div class="last-trade">
+        <div>
+          <div class="lbl">Última Operação</div>
+          <div id="dispLastTrade" style="margin-top:3px;font-size:13px;color:var(--muted)">Nenhuma ainda</div>
+        </div>
+        <div class="trade-badge none" id="dispLastBadge">—</div>
+      </div>
+
+      <div class="card-title">Log de Operações</div>
+      <div id="log"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ═══════════════════════════════════════════════════════════════
+   DERIV DIGITS BOT — Over/Under + Soros + OAuth Login
+   ═══════════════════════════════════════════════════════════════ */
+
+// ─────────────────────────────────────────────────────────────────
+// 1. CONFIG & STATE
+// ─────────────────────────────────────────────────────────────────
+
+const cfg = {
+  appId:    36544,  // default public app id
+  token:    '',
+  symbol:   'R_50',
+  stake:    1,
+  digit:    5,
+  type:     'DIGITOVER',
+  stopWin:  10,
+  stopLoss: 5,
+  maxOps:   0,
+};
+
+const state = {
+  running:      false,
+  inTrade:      false,
+  balance:      0,
+  startBalance: 0,
+  profit:       0,
+  wins:         0,
+  losses:       0,
+  totalOps:     0,
+  sorosLevel:   0,
+  curStake:     0,
+  lastProfit:   0,
+  lastResult:   null,
+  contractId:   null,
+};
+
+let ws          = null;
+let pingTimer   = null;
+let reconnTimer = null;
+let isAuthed    = false;
+
+// ─────────────────────────────────────────────────────────────────
+// 2. OAUTH LOGIN
+// ─────────────────────────────────────────────────────────────────
+
+/**
+ * Redirects to Deriv's OAuth login page.
+ * Deriv will redirect back to this page with ?token1=xxx in the URL.
+ * We must be hosted on a domain registered in the Deriv app settings,
+ * OR use localhost for testing.
+ */
+function loginWithDeriv() {
+  const appId       = document.getElementById('loginAppId').value || 36544;
+  cfg.appId         = parseInt(appId);
+
+  // Build the redirect URL — points back to THIS page
+  const redirectUrl = encodeURIComponent(window.location.href.split('?')[0]);
+  const oauthUrl    =
+    `https://oauth.deriv.com/oauth2/authorize` +
+    `?app_id=${cfg.appId}` +
+    `&redirect_uri=${redirectUrl}` +
+    `&response_type=token` +
+    `&scope=read,trade`;
+
+  log('sys', `Redirecionando para login Deriv… (App ID: ${cfg.appId})`);
+  window.location.href = oauthUrl;
+}
+
+/**
+ * Login with a manually pasted token (fallback).
+ */
+function loginWithToken() {
+  const t = document.getElementById('manualToken').value.trim();
+  if (!t) { alert('Cole o token no campo acima.'); return; }
+  if (!t.startsWith('a1-')) {
+    alert('Token inválido. Tokens da Deriv começam com "a1-"'); return;
+  }
+  cfg.appId = parseInt(document.getElementById('loginAppId').value) || 36544;
+  cfg.token = t;
+  closeLoginOverlay();
+  connect();
+}
+
+/**
+ * Reads OAuth token from URL params after redirect callback.
+ * Deriv returns: ?token1=xxx&acct1=CRxxx&cur1=USD
+ */
+function readTokenFromUrl() {
+  const params = new URLSearchParams(window.location.search);
+  const token  = params.get('token1') || params.get('token');
+  const acct   = params.get('acct1');
+  const appId  = params.get('app_id');
+
+  if (token) {
+    cfg.token = token;
+    if (appId) cfg.appId = parseInt(appId);
+    // Clean up the URL so token isn't visible / doesn't cause issues on refresh
+    const cleanUrl = window.location.pathname;
+    window.history.replaceState({}, document.title, cleanUrl);
+    return true;
+  }
+  return false;
+}
+
+function closeLoginOverlay() {
+  document.getElementById('loginOverlay').style.display = 'none';
+}
+
+function showLoginOverlay() {
+  document.getElementById('loginOverlay').style.display = 'flex';
+}
+
+function logout() {
+  disconnect();
+  cfg.token = '';
+  isAuthed  = false;
+  document.getElementById('userInfo').style.display = 'none';
+  setStatus('stopped', 'Desconectado');
+  showLoginOverlay();
+  log('sys', 'Sessão encerrada.');
+}
+
+// ─────────────────────────────────────────────────────────────────
+// 3. WEBSOCKET / API CONNECTION
+// ─────────────────────────────────────────────────────────────────
+
+function connect() {
+  if (ws && ws.readyState === WebSocket.OPEN) return;
+
+  const url = `wss://ws.derivws.com/websockets/v3?app_id=${cfg.appId}`;
+  log('sys', `Conectando… (App ID: ${cfg.appId})`);
+  setStatus('connecting', 'Conectando…');
+
+  ws = new WebSocket(url);
+
+  ws.onopen = () => {
+    clearTimeout(reconnTimer);
+    startPing();
+    authorize();
+  };
+
+  ws.onmessage = (e) => handleMessage(JSON.parse(e.data));
+
+  ws.onerror = () => {
+    setStatus('error', 'Erro de conexão');
+    log('error', 'Erro no WebSocket.');
+  };
+
+  ws.onclose = (e) => {
+    stopPing();
+    isAuthed = false;
+    log('warn', `Conexão encerrada (${e.code}). Reconectando em 5s…`);
+    setStatus('stopped', 'Reconectando…');
+    if (state.running || cfg.token) {
+      reconnTimer = setTimeout(connect, 5000);
+    }
+  };
+}
+
+function startPing() {
+  stopPing();
+  pingTimer = setInterval(() => send({ ping: 1 }), 30000);
+}
+function stopPing()  { clearInterval(pingTimer); }
+
+function disconnect() {
+  stopPing();
+  clearTimeout(reconnTimer);
+  if (ws) { ws.close(); ws = null; }
+  isAuthed = false;
+}
+
+function send(obj) {
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify(obj));
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────
+// 4. AUTHORIZATION & BALANCE
+// ─────────────────────────────────────────────────────────────────
+
+function authorize() {
+  if (!cfg.token) { log('error', 'Token não disponível.'); return; }
+  send({ authorize: cfg.token });
+}
+
+function requestBalance() {
+  send({ balance: 1, subscribe: 1 });
+}
+
+// ─────────────────────────────────────────────────────────────────
+// 5. MESSAGE HANDLER
+// ─────────────────────────────────────────────────────────────────
+
+function handleMessage(msg) {
+  if (msg.error) { handleApiError(msg.error, msg.msg_type); return; }
+
+  switch (msg.msg_type) {
+    case 'authorize':                onAuthorize(msg.authorize); break;
+    case 'balance':                  onBalance(msg.balance);     break;
+    case 'buy':                      onBuy(msg.buy);             break;
+    case 'proposal_open_contract':   onContractUpdate(msg.proposal_open_contract); break;
+    case 'ping': break;
+  }
+}
+
+function onAuthorize(data) {
+  isAuthed = true;
+  closeLoginOverlay();
+
+  // Show user info in header
+  const email    = data.email || '';
+  const loginid  = data.loginid || '';
+  const initial  = email ? email[0].toUpperCase() : 'U';
+
+  document.getElementById('userInfo').style.display   = 'flex';
+  document.getElementById('userName').textContent     = email;
+  document.getElementById('userAccount').textContent  = loginid;
+  document.getElementById('userAvatar').textContent   = initial;
+
+  setStatus('connected', 'Conectado');
+  log('sys', `✓ Autorizado — ${email} (${loginid})`);
+  requestBalance();
+
+  if (state.running && !state.inTrade) scheduleNextTrade();
+}
+
+function onBalance(data) {
+  state.balance = parseFloat(data.balance);
+  updateUI();
+}
+
+function onBuy(data) {
+  state.contractId = data.contract_id;
+  log('info', `Contrato aberto — ID: ${data.contract_id} | Entrada: $${data.buy_price}`);
+  send({ proposal_open_contract: 1, contract_id: data.contract_id, subscribe: 1 });
+}
+
+function onContractUpdate(contract) {
+  if (!contract || contract.contract_id !== state.contractId) return;
+  if (contract.status !== 'sold') return;
+
+  const profit = parseFloat(contract.profit);
+  const won    = profit > 0;
+
+  state.inTrade = false;
+  state.totalOps++;
+  state.lastResult = won ? 'win' : 'loss';
+  state.lastProfit = profit;
+  state.profit    += profit;
+
+  if (won) { state.wins++;   log('win',  `WIN   +$${profit.toFixed(2)} | P&L: $${state.profit.toFixed(2)}`); }
+  else     { state.losses++; log('loss', `LOSS   $${profit.toFixed(2)} | P&L: $${state.profit.toFixed(2)}`); }
+
+  updateLastTrade(won, profit);
+  updateUI();
+
+  if (contract.id) send({ forget: contract.id });
+
+  if (checkStopWin() || checkStopLoss() || checkMaxOps()) return;
+
+  applySoros(won, profit);
+  if (state.running) scheduleNextTrade();
+}
+
+// ─────────────────────────────────────────────────────────────────
+// 6. SOROS MANAGEMENT
+// ─────────────────────────────────────────────────────────────────
+
+function applySoros(won, profit) {
+  if (!won) {
+    state.sorosLevel = 0;
+    state.curStake   = cfg.stake;
+    log('info', `Soros resetado → Entrada: $${state.curStake.toFixed(2)}`);
+    return;
+  }
+  if (state.sorosLevel === 0) {
+    state.sorosLevel = 1;
+    state.curStake   = Math.max(parseFloat(profit.toFixed(2)), 0.35);
+    log('info', `Soros L1 → Entrada: $${state.curStake.toFixed(2)}`);
+  } else {
+    state.sorosLevel = 0;
+    state.curStake   = cfg.stake;
+    log('info', `Soros completo → Retornando a $${state.curStake.toFixed(2)}`);
+  }
+  updateUI();
+}
+
+// ─────────────────────────────────────────────────────────────────
+// 7. TRADE EXECUTION
+// ─────────────────────────────────────────────────────────────────
+
+function scheduleNextTrade() { setTimeout(executeTrade, 800); }
+
+function executeTrade() {
+  if (!state.running || state.inTrade || !isAuthed) return;
+
+  state.inTrade = true;
+  log('info', `Abrindo ${cfg.type} | Dígito: ${cfg.digit} | $${state.curStake.toFixed(2)}`);
+
+  send({
+    buy: 1,
+    price: state.curStake,
+    parameters: {
+      amount:        state.curStake,
+      basis:         'stake',
+      contract_type: cfg.type,
+      currency:      'USD',
+      duration:      1,
+      duration_unit: 't',
+      symbol:        cfg.symbol,
+      barrier:       String(cfg.digit),
+    },
+  });
+}
+
+// ─────────────────────────────────────────────────────────────────
+// 8. STOP CONTROLS
+// ─────────────────────────────────────────────────────────────────
+
+function checkStopWin() {
+  if (state.profit >= cfg.stopWin) {
+    log('sys', `🏆 STOP WIN atingido! Lucro: $${state.profit.toFixed(2)}`);
+    stopBot(true); return true;
+  }
+  return false;
+}
+
+function checkStopLoss() {
+  if (state.profit <= -cfg.stopLoss) {
+    log('sys', `🛑 STOP LOSS atingido! Prejuízo: $${state.profit.toFixed(2)}`);
+    stopBot(true); return true;
+  }
+  return false;
+}
+
+function checkMaxOps() {
+  if (cfg.maxOps > 0 && state.totalOps >= cfg.maxOps) {
+    log('sys', `🔢 Máximo de operações atingido (${cfg.maxOps}).`);
+    stopBot(true); return true;
+  }
+  return false;
+}
+
+// ─────────────────────────────────────────────────────────────────
+// 9. ERROR HANDLING
+// ─────────────────────────────────────────────────────────────────
+
+function handleApiError(error, msgType) {
+  log('error', `Erro API [${msgType}]: ${error.message} (${error.code})`);
+
+  if (msgType === 'buy') {
+    state.inTrade = false;
+    if (state.running) scheduleNextTrade();
+  }
+
+  if (error.code === 'InvalidToken' || error.code === 'AuthorizationRequired') {
+    log('error', 'Token inválido. Faça login novamente.');
+    isAuthed  = false;
+    cfg.token = '';
+    stopBot(true);
+    showLoginOverlay();
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────
+// 10. UI UPDATER
+// ─────────────────────────────────────────────────────────────────
+
+function updateUI() {
+  const profitEl = document.getElementById('dispProfit');
+  profitEl.textContent = `$${state.profit.toFixed(2)}`;
+  profitEl.className   = 'stat-val ' + (state.profit >= 0 ? 'pos' : 'neg');
+
+  document.getElementById('dispBalance').textContent =
+    state.balance ? `$${state.balance.toFixed(2)}` : '—';
+  document.getElementById('dispWins').textContent    = state.wins;
+  document.getElementById('dispLosses').textContent  = state.losses;
+  document.getElementById('dispOps').textContent     = state.totalOps;
+
+  const total = state.wins + state.losses;
+  document.getElementById('dispRate').textContent =
+    total > 0 ? ((state.wins / total) * 100).toFixed(1) + '%' : '—';
+
+  document.getElementById('dispCurStake').textContent =
+    state.running ? `$${state.curStake.toFixed(2)}` : '—';
+
+  document.getElementById('sorosStep0').className =
+    'soros-step ' + (state.sorosLevel === 0 && state.running ? 'active' : '');
+  document.getElementById('sorosStep1').className =
+    'soros-step ' + (state.sorosLevel === 1 ? 'active' : '');
+  document.getElementById('sorosStep2').className = 'soros-step';
+}
+
+function updateLastTrade(won, profit) {
+  const type = cfg.type === 'DIGITOVER' ? 'Over' : 'Under';
+  const pStr = (won ? '+' : '') + `$${profit.toFixed(2)}`;
+  document.getElementById('dispLastTrade').textContent =
+    `${cfg.symbol} | ${type} ${cfg.digit} | ${pStr}`;
+  document.getElementById('dispLastBadge').textContent = won ? 'WIN' : 'LOSS';
+  document.getElementById('dispLastBadge').className   = 'trade-badge ' + (won ? 'win' : 'loss');
+}
+
+// ─────────────────────────────────────────────────────────────────
+// 11. LOGGER
+// ─────────────────────────────────────────────────────────────────
+
+function log(type, message) {
+  const el    = document.getElementById('log');
+  const ts    = new Date().toTimeString().slice(0, 8);
+  const entry = document.createElement('div');
+  entry.className = 'entry';
+  entry.innerHTML =
+    `<span class="ts">${ts}</span><span class="msg-${type}">${message}</span>`;
+  el.appendChild(entry);
+  el.scrollTop = el.scrollHeight;
+  while (el.children.length > 200) el.removeChild(el.firstChild);
+}
+
+// ─────────────────────────────────────────────────────────────────
+// 12. STATUS
+// ─────────────────────────────────────────────────────────────────
+
+function setStatus(cls, text) {
+  document.getElementById('statusPill').className = `status-pill ${cls}`;
+  document.getElementById('statusText').textContent = text;
+}
+
+// ─────────────────────────────────────────────────────────────────
+// 13. TYPE SELECTOR
+// ─────────────────────────────────────────────────────────────────
+
+function selectType(t) {
+  cfg.type = t;
+  document.getElementById('btnOver').className  =
+    'toggle-btn ' + (t === 'DIGITOVER'  ? 'active-over'  : '');
+  document.getElementById('btnUnder').className =
+    'toggle-btn ' + (t === 'DIGITUNDER' ? 'active-under' : '');
+}
+
+// ─────────────────────────────────────────────────────────────────
+// 14. START / STOP
+// ─────────────────────────────────────────────────────────────────
+
+function startBot() {
+  cfg.symbol   = document.getElementById('cfgSymbol').value;
+  cfg.stake    = parseFloat(document.getElementById('cfgStake').value)    || 1;
+  cfg.digit    = parseInt(document.getElementById('cfgDigit').value);
+  cfg.stopWin  = parseFloat(document.getElementById('cfgStopWin').value)  || 10;
+  cfg.stopLoss = parseFloat(document.getElementById('cfgStopLoss').value) || 5;
+  cfg.maxOps   = parseInt(document.getElementById('cfgMaxOps').value)     || 0;
+
+  if (cfg.digit < 0 || cfg.digit > 9) { alert('Dígito deve ser entre 0 e 9.'); return; }
+  if (cfg.stake < 0.35) { alert('Valor mínimo é $0.35.'); return; }
+
+  Object.assign(state, {
+    running:true, inTrade:false, startBalance:state.balance,
+    profit:0, wins:0, losses:0, totalOps:0,
+    sorosLevel:0, curStake:cfg.stake,
+    lastProfit:0, lastResult:null, contractId:null,
+  });
+
+  document.getElementById('btnStart').disabled = true;
+  document.getElementById('btnStop').disabled  = false;
+
+  log('sys', '═══════════════════════════════════════');
+  log('sys', `Robô iniciado — ${cfg.type} | Dígito ${cfg.digit} | ${cfg.symbol}`);
+  log('sys', `Stake $${cfg.stake} | SW $${cfg.stopWin} | SL $${cfg.stopLoss}`);
+  log('sys', '═══════════════════════════════════════');
+
+  setStatus('running', 'Rodando');
+  updateUI();
+
+  if (isAuthed) scheduleNextTrade();
+  else connect();
+}
+
+function stopBot(auto = false) {
+  state.running = false;
+  state.inTrade = false;
+
+  document.getElementById('btnStart').disabled = false;
+  document.getElementById('btnStop').disabled  = true;
+
+  setStatus('connected', 'Parado');
+  if (!auto) log('sys', 'Robô parado manualmente.');
+  log('sys', `Wins: ${state.wins} | Losses: ${state.losses} | P&L: $${state.profit.toFixed(2)}`);
+  updateUI();
+}
+
+// ─────────────────────────────────────────────────────────────────
+// 15. INIT
+// ─────────────────────────────────────────────────────────────────
+(function init() {
+  selectType('DIGITOVER');
+  updateUI();
+
+  // Check if returning from Deriv OAuth redirect
+  if (readTokenFromUrl()) {
+    log('sys', 'Token OAuth recebido. Conectando…');
+    closeLoginOverlay();
+    connect();
+  }
+})();
+</script>
+</body>
+</html>
